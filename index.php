@@ -1,18 +1,37 @@
 <?php
-// 1. 데이터베이스 서버에 접속
-$link=mysql_connect('localhost','root','skdlxm01');
-if(!$link) {
-die('Could not connect: '.mysql_error());
-}
-// 2. 데이터베이스 선택
-mysql_select_db('opentutorials');
-mysql_query("set session character_set_connection=utf8;");
-mysql_query("set session character_set_results=utf8;");
-mysql_query("set session character_set_client=utf8;");
-if(!empty($_GET['id'])) {
-$sql="SELECT * FROM topic WHERE id = ".$_GET['id'];
-$result = mysql_query($sql);
-$topic = mysql_fetch_assoc($result);
+// Error reporting: log errors instead of displaying to end users
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
+$topic = null;
+$db_error = null;
+
+try {
+    // 1. 데이터베이스 서버에 접속
+    $pdo = new PDO(
+        'mysql:host=localhost;dbname=opentutorials;charset=utf8',
+        'root',
+        'skdlxm01',
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]
+    );
+
+    // 2. 개별 토픽 조회
+    if (!empty($_GET['id'])) {
+        $stmt = $pdo->prepare("SELECT * FROM topic WHERE id = :id");
+        $stmt->execute([':id' => $_GET['id']]);
+        $topic = $stmt->fetch();
+        if ($topic === false) {
+            $topic = null;
+        }
+    }
+} catch (PDOException $e) {
+    error_log('Database error: ' . $e->getMessage());
+    $db_error = 'A database error occurred. Please try again later.';
 }
 ?>
 <!DOCTYPE html>
@@ -96,21 +115,31 @@ $topic = mysql_fetch_assoc($result);
             <nav>
                 <ul>
                     <?php
-                    $sql="select id,title from topic";
-                    $result=mysql_query($sql);
-                    while($row=mysql_fetch_assoc($result)) {
-                    echo "
-                    <li>
-                        <a href=\"?id={$row['id']}\">{$row['title']}</a></li>";
+                    if ($db_error) {
+                        echo '<li class="error">' . htmlspecialchars($db_error) . '</li>';
+                    } elseif (isset($pdo)) {
+                        try {
+                            $stmt = $pdo->query("SELECT id, title FROM topic");
+                            while ($row = $stmt->fetch()) {
+                                $id = htmlspecialchars($row['id']);
+                                $title = htmlspecialchars($row['title']);
+                                echo "<li><a href=\"?id={$id}\">{$title}</a></li>";
+                            }
+                        } catch (PDOException $e) {
+                            error_log('Navigation query error: ' . $e->getMessage());
+                            echo '<li class="error">Unable to load topics.</li>';
                         }
-                        ?>
+                    }
+                    ?>
                 </ul>
             </nav>
             <article>
                 <?php
-                if(!empty($topic)){
+                if ($db_error && empty($topic)) {
+                    echo '<p class="error">' . htmlspecialchars($db_error) . '</p>';
+                } elseif (!empty($topic)) {
                 ?>
-                <h2><?=$topic['title']?></h2>
+                <h2><?=htmlspecialchars($topic['title'])?></h2>
                 <div class="description">
                     <?=$topic['description']?>
                 </div>
