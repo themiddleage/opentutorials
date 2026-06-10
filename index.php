@@ -1,18 +1,33 @@
 <?php
-// 1. 데이터베이스 서버에 접속
-$link=mysql_connect('localhost','root','skdlxm01');
-if(!$link) {
-die('Could not connect: '.mysql_error());
+$db_host = getenv('DB_HOST') ?: 'localhost';
+$db_user = getenv('DB_USER') ?: 'root';
+$db_pass = getenv('DB_PASS') ?: '';
+$db_name = getenv('DB_NAME') ?: 'opentutorials';
+
+try {
+    $pdo = new PDO(
+        "mysql:host={$db_host};dbname={$db_name};charset=utf8",
+        $db_user,
+        $db_pass,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]
+    );
+} catch (PDOException $e) {
+    error_log('Database connection failed: ' . $e->getMessage());
+    die('A database error occurred. Please try again later.');
 }
-// 2. 데이터베이스 선택
-mysql_select_db('opentutorials');
-mysql_query("set session character_set_connection=utf8;");
-mysql_query("set session character_set_results=utf8;");
-mysql_query("set session character_set_client=utf8;");
-if(!empty($_GET['id'])) {
-$sql="SELECT * FROM topic WHERE id = ".$_GET['id'];
-$result = mysql_query($sql);
-$topic = mysql_fetch_assoc($result);
+
+$topic = null;
+if (!empty($_GET['id'])) {
+    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+    if ($id !== false && $id !== null) {
+        $stmt = $pdo->prepare("SELECT * FROM topic WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $topic = $stmt->fetch();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -96,23 +111,22 @@ $topic = mysql_fetch_assoc($result);
             <nav>
                 <ul>
                     <?php
-                    $sql="select id,title from topic";
-                    $result=mysql_query($sql);
-                    while($row=mysql_fetch_assoc($result)) {
-                    echo "
-                    <li>
-                        <a href=\"?id={$row['id']}\">{$row['title']}</a></li>";
-                        }
-                        ?>
+                    $stmt = $pdo->query("SELECT id, title FROM topic");
+                    while ($row = $stmt->fetch()) {
+                        $rowId = (int)$row['id'];
+                        $rowTitle = htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8');
+                        echo "<li><a href=\"?id={$rowId}\">{$rowTitle}</a></li>";
+                    }
+                    ?>
                 </ul>
             </nav>
             <article>
                 <?php
-                if(!empty($topic)){
+                if (!empty($topic)) {
                 ?>
-                <h2><?=$topic['title']?></h2>
+                <h2><?=htmlspecialchars($topic['title'], ENT_QUOTES, 'UTF-8')?></h2>
                 <div class="description">
-                    <?=$topic['description']?>
+                    <?=htmlspecialchars($topic['description'], ENT_QUOTES, 'UTF-8')?>
                 </div>
                 <?php
                 }
