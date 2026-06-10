@@ -1,0 +1,17 @@
+{
+    "name": "themiddleage/opentutorials",
+    "description": "OpenTutorials - JavaScript tutorial site",
+    "require-dev": {
+        "phpunit/phpunit": "^9.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "OpenTutorials\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OpenTutorials\\Tests\\": "tests/"
+        }
+    }
+}
